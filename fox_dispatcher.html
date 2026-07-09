@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лисий диспетчер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-ink:#141d16;
+    --bg-ink-2:#1b271e;
+    --paper:#f3ead4;
+    --moss:#5c7a4b;
+    --moss-dark:#3d5233;
+    --gold:#c9a24b;
+    --rust:#c1502e;
+    --ink-text:#241f16;
+    --light-text:#efe7d4;
+    --muted:#8a9b83;
+    --line:#3a4a3a;
+    --card-shadow: 0 10px 24px -12px rgba(0,0,0,0.55);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #223122 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #1e2a1f 0%, transparent 55%),
+      var(--bg-ink);
+    color:var(--light-text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .display{font-family:'Fraunces',serif;}
+
+  header{
+    position:sticky; top:0; z-index:50;
+    background:linear-gradient(180deg, rgba(20,29,22,0.98), rgba(20,29,22,0.92));
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(6px);
+  }
+  .header-inner{
+    max-width:1100px; margin:0 auto; padding:18px 24px;
+    display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:14px;}
+  .totem{
+    width:46px;height:46px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #e7d9ab, var(--gold) 55%, #7a5f22 100%);
+    position:relative; flex-shrink:0;
+    box-shadow:0 0 0 1px rgba(0,0,0,0.3), 0 0 18px rgba(201,162,75,0.35);
+  }
+  .totem::after{
+    content:''; position:absolute; inset:0; border-radius:50%;
+    border:2px solid rgba(243,234,212,0.5);
+    animation: pulse 2.6s ease-out infinite;
+  }
+  @keyframes pulse{
+    0%{ transform:scale(0.7); opacity:0.9;}
+    80%{ transform:scale(1.9); opacity:0;}
+    100%{ opacity:0;}
+  }
+  .brand h1{
+    font-size:1.5rem; margin:0; letter-spacing:0.01em; font-weight:600;
+    color:var(--paper);
+  }
+  .brand .tagline{
+    font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.14em; margin-top:2px;
+  }
+  .clock{
+    font-family:'IBM Plex Mono',monospace; font-size:0.95rem; color:var(--gold);
+    letter-spacing:0.05em; min-width:150px;
+  }
+  .clock span{color:var(--muted); font-size:0.68rem; display:block; letter-spacing:0.12em; text-transform:uppercase; margin-top:1px;}
+
+  .switcher{
+    display:flex; background:var(--bg-ink-2); border:1px solid var(--line); border-radius:999px; padding:4px;
+  }
+  .switcher button{
+    border:none; background:transparent; color:var(--muted); font-family:'Inter'; font-weight:600;
+    font-size:0.85rem; padding:8px 18px; border-radius:999px; cursor:pointer; transition:all .2s ease;
+  }
+  .switcher button.active{ background:var(--moss); color:var(--paper); }
+
+  main{max-width:1100px; margin:0 auto; padding:28px 24px;}
+  section.view{display:none;}
+  section.view.active{display:block;}
+
+  /* ---------- KP definition + explanation ---------- */
+  .kp-defline{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:var(--bg-ink-2); border:1px solid var(--line); border-left:3px solid var(--gold);
+    border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:0.88rem; color:var(--light-text);
+  }
+  .kp-defline b{ color:var(--gold); }
+
+  .explain-panel{
+    background:var(--bg-ink-2); border:1px solid var(--line); border-radius:14px; margin-bottom:26px; overflow:hidden;
+  }
+  .explain-panel summary{
+    cursor:pointer; padding:14px 18px; list-style:none; display:flex; align-items:center; justify-content:space-between;
+    font-family:'Fraunces',serif; font-weight:600; color:var(--paper); font-size:1.02rem;
+  }
+  .explain-panel summary::-webkit-details-marker{ display:none; }
+  .explain-panel summary::after{
+    content:'раскрыть ↓'; font-family:'Inter'; font-weight:500; font-size:0.72rem; color:var(--muted); text-transform:none; letter-spacing:0;
+  }
+  .explain-panel[open] summary::after{ content:'свернуть ↑'; }
+  .explain-body{ padding:0 20px 20px; border-top:1px solid var(--line); }
+  .explain-body h4{
+    font-family:'Fraunces',serif; color:var(--gold); font-size:0.98rem; margin:18px 0 6px; font-weight:600;
+  }
+  .explain-body p{ margin:0 0 10px; font-size:0.87rem; line-height:1.65; color:var(--light-text); opacity:0.94;}
+  .factor-grid{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:10px 0 4px;
+  }
+  .factor-chip{
+    background:var(--bg-ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+  }
+  .factor-chip .fc-name{ font-family:'IBM Plex Mono'; font-size:0.78rem; color:var(--gold); margin-bottom:3px; }
+  .factor-chip .fc-desc{ font-size:0.78rem; color:var(--muted); line-height:1.4; }
+  .mask-note{
+    margin-top:10px; padding:10px 12px; background:rgba(193,80,46,0.12); border:1px solid var(--rust); border-radius:10px;
+    font-size:0.85rem; color:var(--light-text); line-height:1.55;
+  }
+
+  .summary-grid{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:26px;
+  }
+  @media(max-width:820px){ .summary-grid{grid-template-columns:repeat(2,1fr);} }
+  .stat-card{
+    background:var(--bg-ink-2); border:1px solid var(--line); border-radius:14px; padding:16px 18px;
+  }
+  .stat-card .label{ font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:8px;}
+  .stat-card .value{ font-family:'Fraunces',serif; font-size:1.5rem; color:var(--paper); font-weight:600; line-height:1.2;}
+  .stat-card .value small{ font-size:0.78rem; color:var(--muted); font-family:'Inter'; font-weight:500; display:block; margin-top:4px;}
+  .stat-card.alert .value{ color:var(--rust); }
+
+  .filters{
+    display:flex; gap:14px; flex-wrap:wrap; align-items:end; margin-bottom:22px;
+    background:var(--bg-ink-2); border:1px solid var(--line); border-radius:14px; padding:16px 18px;
+  }
+  .filters .field{display:flex; flex-direction:column; gap:6px;}
+  .filters label{ font-size:0.7rem; text-transform:uppercase; letter-spacing:0.09em; color:var(--muted);}
+  .filters select, .filters input[type=range]{
+    background:var(--bg-ink); border:1px solid var(--line); color:var(--paper); border-radius:8px; padding:8px 10px;
+    font-family:'Inter'; font-size:0.88rem;
+  }
+  .filters .range-val{ color:var(--gold); font-family:'IBM Plex Mono'; font-size:0.85rem;}
+  .filters .reset-btn{
+    margin-left:auto; background:transparent; border:1px solid var(--rust); color:var(--rust);
+    padding:9px 16px; border-radius:8px; font-family:'Inter'; font-weight:600; font-size:0.82rem; cursor:pointer;
+    transition:all .15s;
+  }
+  .filters .reset-btn:hover{ background:var(--rust); color:var(--paper); }
+
+  .cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin-bottom:30px;}
+  .obs-card{
+    background:var(--paper); color:var(--ink-text); border-radius:14px; padding:16px 16px 14px;
+    box-shadow:var(--card-shadow); position:relative; border:1px solid #d9c99b;
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(90,70,30,0.05) 28px);
+  }
+  .obs-card.masquerade{
+    border:2px solid var(--rust);
+    box-shadow:0 0 0 1px var(--rust), var(--card-shadow);
+  }
+  .obs-card .top-row{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; gap:8px;}
+  .top-row-left{ display:flex; align-items:center; gap:8px; }
+  .fox-id{
+    font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:0.82rem;
+    background:var(--moss-dark); color:var(--paper); padding:3px 9px; border-radius:6px; letter-spacing:0.03em;
+  }
+  .delete-btn{
+    border:none; background:transparent; color:#8a6b45; font-size:1.05rem; line-height:1; cursor:pointer;
+    padding:4px 6px; border-radius:6px; transition:all .15s;
+  }
+  .delete-btn:hover{ background:var(--rust); color:#fff; }
+  .kp-badge{
+    font-family:'Fraunces',serif; font-weight:700; font-size:1.15rem;
+    width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    color:#fff; flex-shrink:0;
+  }
+  .kp-1{background:#7a9268;} .kp-2{background:#8a9142;} .kp-3{background:#b3922f;}
+  .kp-4{background:#c1852e;} .kp-5{background:#c1502e;} .kp-hi{background:#8f1f1f;}
+  .kp-mask{background:#8f1f1f; animation:blink 1.4s infinite;}
+  @keyframes blink{ 0%,100%{opacity:1;} 50%{opacity:0.55;} }
+
+  .obs-field{ margin-bottom:8px; display:flex; align-items:center; gap:8px;}
+  .obs-field label{ font-size:0.68rem; text-transform:uppercase; letter-spacing:0.07em; color:#7a6d4a; width:74px; flex-shrink:0;}
+  .obs-field input[type=text], .obs-field input[type=time], .obs-field select{
+    flex:1; border:1px solid #cbb98a; background:#fffdf6; border-radius:6px; padding:5px 8px; font-family:'Inter'; font-size:0.85rem; color:var(--ink-text);
+  }
+  .obs-field input[type=checkbox]{ width:16px; height:16px; accent-color:var(--rust);}
+
+  .breakdown{
+    margin-top:10px; padding-top:10px; border-top:1px dashed #c9b98a;
+    font-family:'IBM Plex Mono',monospace; font-size:0.76rem; color:#5a4f30;
+    display:flex; flex-wrap:wrap; gap:6px 10px;
+  }
+  .breakdown b{ color:var(--ink-text); }
+  .masquerade-alert{
+    margin-top:10px; padding:8px 10px; background:#f6dcd2; border:1px solid var(--rust); border-radius:8px;
+    font-size:0.82rem; font-weight:600; color:#8f1f1f; display:flex; align-items:center; gap:6px;
+  }
+
+  .add-form{
+    background:var(--bg-ink-2); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:30px;
+  }
+  .add-form h3{ margin:0 0 14px; font-family:'Fraunces',serif; color:var(--paper); font-size:1.15rem; font-weight:600;}
+  .add-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:14px;}
+  .add-grid .field{ display:flex; flex-direction:column; gap:6px;}
+  .add-grid label{ font-size:0.7rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted);}
+  .add-grid input, .add-grid select{
+    background:var(--bg-ink); border:1px solid var(--line); color:var(--paper); border-radius:8px; padding:9px 10px; font-family:'Inter'; font-size:0.88rem;
+  }
+  .checkbox-row{ display:flex; align-items:center; gap:8px; }
+  .add-form button.submit{
+    background:var(--gold); color:#241f16; border:none; padding:11px 22px; border-radius:8px;
+    font-weight:700; font-family:'Inter'; font-size:0.9rem; cursor:pointer; transition:transform .12s;
+  }
+  .add-form button.submit:hover{ transform:translateY(-1px); }
+  .hint{ font-size:0.75rem; color:var(--muted); margin-top:8px; }
+
+  .report{
+    background:var(--paper); color:var(--ink-text); border-radius:14px; padding:22px 24px;
+    box-shadow:var(--card-shadow); line-height:1.65; font-size:0.95rem;
+  }
+  .report h3{ font-family:'Fraunces',serif; margin-top:0; font-size:1.25rem; display:flex; align-items:center; gap:8px;}
+  .report p{ margin:0 0 12px; }
+  .report .stamp{
+    display:inline-block; border:2px solid var(--rust); color:var(--rust); font-weight:700; font-family:'IBM Plex Mono';
+    padding:2px 8px; border-radius:6px; transform:rotate(-2deg); font-size:0.82rem; margin-left:4px;
+  }
+  .report .filter-note{
+    font-size:0.78rem; color:#7a6d4a; margin-top:14px; padding-top:10px; border-top:1px dashed #c9b98a;
+  }
+
+  .worklog-intro{ color:var(--muted); font-size:0.92rem; margin-bottom:24px; max-width:640px; line-height:1.6;}
+  .timeline{ position:relative; padding-left:32px; }
+  .timeline::before{
+    content:''; position:absolute; left:9px; top:6px; bottom:6px; width:2px; background:var(--line);
+  }
+  .tl-item{ position:relative; margin-bottom:26px; }
+  .tl-item::before{
+    content:attr(data-n); position:absolute; left:-32px; top:0; width:22px; height:22px; border-radius:50%;
+    background:var(--moss); color:var(--paper); font-family:'IBM Plex Mono'; font-size:0.72rem; font-weight:600;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .tl-item h4{ margin:0 0 6px; font-family:'Fraunces',serif; color:var(--gold); font-size:1.05rem; font-weight:600;}
+  .tl-item p{ margin:0; color:var(--light-text); opacity:0.92; font-size:0.9rem; line-height:1.6; max-width:680px;}
+  .tl-item .tag{
+    display:inline-block; font-family:'IBM Plex Mono'; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em;
+    background:var(--bg-ink-2); border:1px solid var(--line); color:var(--muted); padding:2px 8px; border-radius:6px; margin-bottom:8px;
+  }
+
+  footer{ text-align:center; color:var(--muted); font-size:0.75rem; padding:30px 0 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="totem"></div>
+      <div>
+        <h1 class="display">Лисий диспетчер</h1>
+        <div class="tagline">Пост наблюдения · магический тотем</div>
+      </div>
+    </div>
+    <div class="clock mono" id="clock">--:--:--<span id="clock-date">— — —</span></div>
+    <div class="switcher">
+      <button id="btn-view-dispatch" class="active">Диспетчер</button>
+      <button id="btn-view-worklog">AI Worklog</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="view-dispatch" class="view active">
+
+    <div class="kp-defline">
+      <span><b>КП</b> — коэффициент подозрительности, от 1 до 10. Вычисляется автоматически по каждому наблюдению, вручную его выставить нельзя.</span>
+    </div>
+
+    <details class="explain-panel">
+      <summary>Что такое КП и как его читать</summary>
+      <div class="explain-body">
+        <h4>Магический тотем</h4>
+        <p>На посту установлен магический тотем — он реагирует не на внешность, а на уникальную энергию существа рядом с собой (кроме самого смотрителя) и присваивает ей неизменяемый <span class="mono">fox_id</span>. Смотритель со своей стороны видит и записывает только то, что доступно глазу: окрас, наличие добычи, время. Иначе говоря, <span class="mono">fox_id</span> — это «кто на самом деле», а окрас, добыча и время — это «что заметил человек».</p>
+
+        <h4>Из чего складывается КП</h4>
+        <p>Для каждого наблюдения без признаков маскировки КП — это сумма пяти слагаемых, зажатая в диапазон 1–10:</p>
+        <div class="factor-grid">
+          <div class="factor-chip"><div class="fc-name">B — база (+1)</div><div class="fc-desc">Лиса как часть леса. Начисляется всегда.</div></div>
+          <div class="factor-chip"><div class="fc-name">P — добыча (+2)</div><div class="fc-desc">Ворует еду или разоряет пост — прямой ущерб хозяйству.</div></div>
+          <div class="factor-chip"><div class="fc-name">R — повторы (+1 за визит)</div><div class="fc-desc">Каждое предыдущее появление этого fox_id именно в этой локации. Перемещение в другое место не считается.</div></div>
+          <div class="factor-chip"><div class="fc-name">C — редкий окрас (+1)</div><div class="fc-desc">Не рыжая — возможный маркер магического влияния, повод присмотреться.</div></div>
+          <div class="factor-chip"><div class="fc-name">T — время суток (0/+2/+4)</div><div class="fc-desc">Ночь и рассвет — норма (0). Утро — уже повод присмотреться (+2). День — такое поведение нетипично для лисы (+4).</div></div>
+        </div>
+
+        <h4>Маскировка — особый случай</h4>
+        <div class="mask-note">Если у одного и того же <span class="mono">fox_id</span> в разных наблюдениях зафиксирован разный окрас — это не ошибка ввода данных, а стопроцентный сигнал того, что существо меняло облик. Тотем поймал маскировку, которую не поймал бы человеческий глаз. Мы исходим из допущения: раз облик непостоянен, речь не про лису — под этим fox_id скрывается кто-то (или что-то), кто притворяется лисой. В этом случае формула выше не применяется: всем наблюдениям этого fox_id (прошлым и будущим) присваивается максимальный КП = 10, а в карточке вместо разбивки по слагаемым появляется отдельный алерт.</div>
+
+        <h4>Что это значит для смотрителя</h4>
+        <p>КП — это не оценка «злая лиса / добрая лиса», а показатель того, насколько поведение отклоняется от нормы дикого зверя, и одновременно сигнал к действию для смотрителя.</p>
+        <p><b>Низкий КП (1–3)</b> — обычная лиса, тревожиться не о чем, отдельных мер не требуется.</p>
+        <p><b>Средний КП (4–6)</b> — один-два настораживающих признака: например, лиса появилась утром или уже не в первый раз в одном месте. Повод держать её в поле зрения при следующих обходах, но не более того.</p>
+        <p><b>Высокий КП (7–9)</b> — сразу несколько факторов совпали одновременно (например, добыча + повторные визиты в одно место + светлое время суток). Это уже не фоновое наблюдение: смотрителю стоит понять, что именно привлекает лису на пост — доступная еда, слабое место в ограде — и устранить причину, а не просто зафиксировать факт.</p>
+        <p><b>КП = 10 по формуле</b> (без алерта маскировки) — предельное значение шкалы, до которого лиса дошла за счёт накопления обычных факторов: чаще всего это многократные повторные визиты в одну локацию в сочетании с добычей. Формально это максимум, но перед смотрителем по-прежнему лиса — просто с очень устойчивым и наглым паттерном поведения, требующим вмешательства уже сейчас, а не после следующего визита.</p>
+        <p><b>КП = 10 с алертом маскировки</b> — принципиально другой случай: это значение не набрано по формуле, а присвоено напрямую, потому что тотем поймал смену облика. Речь не про поведение зверя, а про то, что смотритель имеет дело не с лисой, а с кем-то, кто под неё маскируется, — это повод для немедленного отдельного разбирательства, а не рядовое наблюдение.</p>
+      </div>
+    </details>
+
+    <div class="summary-grid" id="summary-grid"></div>
+
+    <div class="filters">
+      <div class="field">
+        <label for="filter-location">Локация</label>
+        <select id="filter-location"></select>
+      </div>
+      <div class="field">
+        <label for="filter-kp">Мин. КП: <span class="range-val" id="filter-kp-val">1</span></label>
+        <input type="range" id="filter-kp" min="1" max="10" value="1">
+      </div>
+      <button class="reset-btn" id="reset-btn">Сбросить данные</button>
+    </div>
+
+    <div class="cards" id="cards-container"></div>
+
+    <div class="add-form">
+      <h3>Новое наблюдение</h3>
+      <div class="add-grid">
+        <div class="field">
+          <label for="new-fox">Fox ID</label>
+          <select id="new-fox"></select>
+        </div>
+        <div class="field" id="new-fox-manual-wrap" style="display:none;">
+          <label for="new-fox-manual">Новый fox_id</label>
+          <input type="text" id="new-fox-manual" placeholder="например, fox_id-4">
+        </div>
+        <div class="field">
+          <label for="new-location">Локация</label>
+          <input type="text" id="new-location" placeholder="напр. Ручей">
+        </div>
+        <div class="field">
+          <label for="new-color">Окрас</label>
+          <input type="text" id="new-color" placeholder="рыжая">
+        </div>
+        <div class="field">
+          <label for="new-time">Время</label>
+          <input type="time" id="new-time" value="08:00">
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <div class="checkbox-row">
+            <input type="checkbox" id="new-prey">
+            <label for="new-prey" style="text-transform:none; letter-spacing:0; font-size:0.85rem; color:var(--paper);">с добычей</label>
+          </div>
+        </div>
+      </div>
+      <button class="submit" id="add-btn">Сохранить наблюдение</button>
+      <div class="hint">КП не вводится — считается автоматически сразу после сохранения, по актуальной формуле и с учётом всех наблюдений.</div>
+    </div>
+
+    <div class="report" id="report"></div>
+  </section>
+
+  <section id="view-worklog" class="view">
+    <div class="worklog-intro">
+      Ниже — честные чекпоинты того, как рождался этот инструмент в диалоге с AI: от наивной идеи до вычисляемой модели подозрительности.
+    </div>
+    <div class="timeline">
+
+      <div class="tl-item" data-n="1">
+        <span class="tag">Постановка задачи</span>
+        <h4>С чего начали</h4>
+        <p>Первый запрос AI звучал просто: нужен трекер наблюдений за лисами у поста лесника, с полем на подозрительность. Задача была сформулирована как разовая CRUD-таблица наблюдений — без мысли о том, что подозрительность может быть не данными, а функцией от данных.</p>
+      </div>
+
+      <div class="tl-item" data-n="2">
+        <span class="tag">Неудачная первая идея</span>
+        <h4>Suspicion как ручное поле</h4>
+        <p>Первая версия модели данных включала suspicion_level как обычное редактируемое поле, которое лесник вписывал на глаз вместе с окрасом и добычей. Я сразу отметил проблему: нет чётко установленного способа оценить коэффициент подозрительности.</p>
+      </div>
+
+      <div class="tl-item" data-n="3">
+        <span class="tag">Структура интерфейса</span>
+        <h4>Карточки вместо таблицы</h4>
+        <p>Попросил AI предложить варианты, как показывать наблюдения — таблицей или карточками. AI предложил таблицу как более компактный вариант. Я настоял на карточках: КП должен быть виден вместе с разбивкой по слагаемым прямо рядом с данными, а не в отдельной колонке, которую пришлось бы сопоставлять с записью.</p>
+      </div>
+
+      <div class="tl-item" data-n="4">
+        <span class="tag">Переход к модели</span>
+        <h4>От поля — к формуле</h4>
+        <p>Решили сделать suspicion_level вычисляемым полем, а не хранимым. AI предложил разложить его на сумму понятных слагаемых: базовый уровень подозрительности, наличие добычи, время суток и так далее — то есть перевести субъективную оценку в прозрачную сумму факторов, которую видно и можно проверить в интерфейсе.</p>
+      </div>
+
+      <div class="tl-item" data-n="5">
+        <span class="tag">Подбор коэффициентов</span>
+        <h4>Попытка вывода формулы</h4>
+        <p>Была попытка подобрать коэффициенты формулы так, чтобы она просто совпала с пятью эталонными числами из старого JSON. Быстро стало ясно: мы получаем неадекватные и логически необоснованные коэффициенты. Было принято решение отказаться от базовых значений suspicion_level, так как они не отражали суть той концепции, что я вкладывал в диспетчер. В итоге мы закрепили логически понятные коэффициенты, чтобы suspicion_level лежал в понятном диапазоне (1-10).</p>
+      </div>
+
+      <div class="tl-item" data-n="6">
+        <span class="tag">Концепция маскировки</span>
+        <h4>Тотем и маскировка</h4>
+        <p>Идею маскировки продумал заранее в заметках: тотем — энергетический радар, который фиксирует не внешность, а уникальную энергию существа, помимо смотрителя, и присваивает ей неизменяемый fox_id, а смотритель видит только внешние признаки — окрас, добычу, время. Отсюда вывод: если у одного fox_id в разных наблюдениях разный окрас — это не ошибка ввода, а стопроцентный маркер того, что лиса — это только маскировка, и тотем это поймал, хотя смотритель бы не заметил. Такие записи выведены из общей формулы в отдельный алерт с КП = 10. Также решил, что фильтры (локация, минимальный КП) не должны трогать R — он всегда считается по полному списку наблюдений, иначе повторные визиты «терялись» бы при любой фильтрации.</p>
+      </div>
+
+      <div class="tl-item" data-n="7">
+        <span class="tag">Финализация</span>
+        <h4>Проверка результата</h4>
+        <p>Пересчитал suspicion_level заново по формуле для всех пяти стартовых записей и вручную сверил каждую: получилось 5, 4, 6, 8, 5, логически совпало с ожидаемым. Проверил граничные значения времени (переход через 06:00, 10:00, 18:00), поведение R при третьем визите той же лисы в ту же локацию, применение КП=10 задним числом при добавлении смены окраса, работу маскировки вместе с фильтром по локации, а также сброс данных и защиту от пустых полей в форме добавления наблюдения.</p>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<footer>Лисий диспетчер — КП пересчитывается вживую при любом изменении данных</footer>
+
+<script>
+const INITIAL_DATA = [
+  { id:'r1', fox_id:'fox_id-1', location:'Северная тропа', color:'рыжая',        has_prey:true,  time:'07:15', order:1 },
+  { id:'r2', fox_id:'fox_id-2', location:'Ручей',          color:'серая',        has_prey:false, time:'08:00', order:2 },
+  { id:'r3', fox_id:'fox_id-1', location:'Северная тропа', color:'рыжая',        has_prey:true,  time:'07:45', order:3 },
+  { id:'r4', fox_id:'fox_id-3', location:'Курятник',       color:'чёрно-бурая',  has_prey:true,  time:'14:00', order:4 },
+  { id:'r5', fox_id:'fox_id-2', location:'Ручей',          color:'серая',        has_prey:false, time:'08:30', order:5 },
+];
+
+let observations = JSON.parse(JSON.stringify(INITIAL_DATA));
+let nextRowNum = 6;
+let nextFoxNum = 4;
+let nextOrderNum = 6;
+
+function timeScore(time){
+  const h = Number(time.split(':')[0]);
+  if(h>=18 || h<6) return 0;
+  if(h>=6 && h<10) return 2;
+  return 4;
+}
+
+// Регистр ввода не имеет значения: "Рыжая" и "рыжая" — одно и то же
+// значение для всех сравнений (окрас, локация).
+function norm(s){ return (s||'').trim().toLowerCase(); }
+
+// Для отображения всегда приводим к виду "Первая буква заглавная, остальное строчными".
+function displayCase(s){
+  const t = (s||'').trim();
+  if(!t) return t;
+  return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+}
+
+// Часов "назад" от текущего момента до времени наблюдения.
+// У наблюдений нет даты, только время суток — если оно ещё не наступило
+// сегодня, считаем, что оно было вчера (последнее подходящее появление).
+function hoursSince(timeStr){
+  const now = new Date();
+  const parts = timeStr.split(':').map(Number);
+  const obs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parts[0], parts[1] || 0, 0);
+  if(obs.getTime() > now.getTime()) obs.setDate(obs.getDate() - 1);
+  return (now.getTime() - obs.getTime()) / (1000*60*60);
+}
+
+function computeAll(list){
+  const colorsByFox = {};
+  list.forEach(o=>{
+    if(!colorsByFox[o.fox_id]) colorsByFox[o.fox_id] = new Set();
+    colorsByFox[o.fox_id].add(norm(o.color));
+  });
+  const masqueradeFoxes = new Set(Object.keys(colorsByFox).filter(id=>colorsByFox[id].size>1));
+
+  return list.map(o=>{
+    if(masqueradeFoxes.has(o.fox_id)){
+      return Object.assign({}, o, { kp:10, masquerade:true, breakdown:null });
+    }
+    const B = 1;
+    const P = o.has_prey ? 2 : 0;
+    const C = (norm(o.color) !== 'рыжая') ? 1 : 0;
+    const T = timeScore(o.time);
+    const sameGroup = list
+      .filter(x=>x.fox_id===o.fox_id && norm(x.location)===norm(o.location))
+      .sort((a,b)=> (a.time.localeCompare(b.time)) || (a.order - b.order));
+    const idx = sameGroup.findIndex(x=>x.id===o.id);
+    const R = idx;
+    const raw = B+P+R+C+T;
+    const kp = Math.min(10, Math.max(1, raw));
+    return Object.assign({}, o, { kp, masquerade:false, breakdown:{B:B,P:P,R:R,C:C,T:T} });
+  });
+}
+
+function kpClass(o){
+  if(o.masquerade) return 'kp-mask';
+  if(o.kp>=8) return 'kp-hi';
+  if(o.kp>=6) return 'kp-5';
+  if(o.kp>=5) return 'kp-4';
+  if(o.kp>=3) return 'kp-3';
+  if(o.kp>=2) return 'kp-2';
+  return 'kp-1';
+}
+
+// Возвращает [{key, label}], где key — нормализованное значение для сравнений/value,
+// label — отображаемая форма (Первая заглавная, остальное строчными).
+function uniqueLocations(list){
+  const map = new Map();
+  list.forEach(o=>{
+    const key = norm(o.location);
+    if(key && !map.has(key)) map.set(key, displayCase(o.location));
+  });
+  return Array.from(map.entries()).map(([key,label])=>({key,label})).sort((a,b)=>a.label.localeCompare(b.label,'ru'));
+}
+function uniqueFoxIds(list){ return Array.from(new Set(list.map(o=>o.fox_id))).sort(); }
+
+function renderFilterOptions(){
+  const sel = document.getElementById('filter-location');
+  const current = sel.value;
+  const locs = uniqueLocations(observations);
+  sel.innerHTML = '<option value="__all__">Все локации</option>' +
+    locs.map(l=>'<option value="'+l.key+'">'+l.label+'</option>').join('');
+  if(locs.some(l=>l.key===current)) sel.value = current;
+}
+
+function renderFoxSelect(){
+  const sel = document.getElementById('new-fox');
+  const foxes = uniqueFoxIds(observations);
+  sel.innerHTML = foxes.map(f=>'<option value="'+f+'">'+f+'</option>').join('') +
+    '<option value="__new__">+ новый fox_id</option>';
+}
+
+function fieldsUpdate(id, patch){
+  observations = observations.map(o=> o.id===id ? Object.assign({}, o, patch) : o);
+  renderAll();
+}
+
+function deleteObservation(id){
+  observations = observations.filter(o=> o.id!==id);
+  renderAll();
+}
+
+// Активная локация: по умолчанию — та, где больше всего наблюдений всего.
+// Если несколько локаций делят первое место — среди них выигрывает та,
+// где больше наблюдений за последние 6 часов от текущего момента.
+function computeActiveLocation(list){
+  if(list.length===0) return { location:'—', count:0 };
+  const totalCounts = {};
+  const recentCounts = {};
+  const labels = {};
+  list.forEach(o=>{
+    const key = norm(o.location);
+    labels[key] = displayCase(o.location);
+    totalCounts[key] = (totalCounts[key]||0) + 1;
+    if(hoursSince(o.time) <= 6){
+      recentCounts[key] = (recentCounts[key]||0) + 1;
+    }
+  });
+  const maxTotal = Math.max(...Object.values(totalCounts));
+  const topLocs = Object.keys(totalCounts).filter(l=>totalCounts[l]===maxTotal);
+  let winnerKey = topLocs[0];
+  if(topLocs.length > 1){
+    let bestRecent = -1;
+    topLocs.forEach(l=>{
+      const r = recentCounts[l] || 0;
+      if(r > bestRecent){ bestRecent = r; winnerKey = l; }
+    });
+  }
+  return { location: labels[winnerKey], count: totalCounts[winnerKey] };
+}
+
+function applyFilters(computed){
+  const locFilter = document.getElementById('filter-location').value;
+  const minKp = Number(document.getElementById('filter-kp').value);
+  return computed.filter(function(o){
+    const locOk = (locFilter==='__all__') || (norm(o.location)===locFilter);
+    return locOk && o.kp >= minKp;
+  });
+}
+
+function renderCards(filtered){
+  // Сортировка карточек: самое новое время наблюдения — сверху.
+  const sorted = filtered.slice().sort(function(a,b){
+    if(a.time !== b.time) return b.time.localeCompare(a.time);
+    return b.order - a.order;
+  });
+
+  const container = document.getElementById('cards-container');
+  if(sorted.length===0){
+    container.innerHTML = '<div style="grid-column:1/-1; color:var(--muted); padding:30px; text-align:center; border:1px dashed var(--line); border-radius:14px;">Нет наблюдений под текущий фильтр — понизьте минимальный КП или смените локацию.</div>';
+    return;
+  }
+
+  container.innerHTML = sorted.map(function(o){
+    const breakdownHtml = o.masquerade
+      ? '<div class="masquerade-alert">Обнаружена смена облика — маскировка</div>'
+      : '<div class="breakdown">' +
+          '<span><b>'+o.breakdown.B+'</b> база</span>' +
+          '<span>+<b>'+o.breakdown.P+'</b> добыча</span>' +
+          '<span>+<b>'+o.breakdown.R+'</b> повторы в локации</span>' +
+          '<span>+<b>'+o.breakdown.C+'</b> редкий окрас</span>' +
+          '<span>+<b>'+o.breakdown.T+'</b> время</span>' +
+        '</div>';
+
+    return '<div class="obs-card '+(o.masquerade?'masquerade':'')+'">' +
+      '<div class="top-row">' +
+        '<div class="top-row-left">' +
+          '<div class="fox-id">'+o.fox_id+'</div>' +
+          '<button class="delete-btn" data-del="'+o.id+'" title="Удалить наблюдение">✕</button>' +
+        '</div>' +
+        '<div class="kp-badge '+kpClass(o)+'">'+o.kp+'</div>' +
+      '</div>' +
+      '<div class="obs-field"><label>Локация</label><input type="text" value="'+displayCase(o.location)+'" data-id="'+o.id+'" data-field="location"></div>' +
+      '<div class="obs-field"><label>Окрас</label><input type="text" value="'+displayCase(o.color)+'" data-id="'+o.id+'" data-field="color"></div>' +
+      '<div class="obs-field"><label>Время</label><input type="time" value="'+o.time+'" data-id="'+o.id+'" data-field="time"></div>' +
+      '<div class="obs-field"><label>Добыча</label><input type="checkbox" '+(o.has_prey?'checked':'')+' data-id="'+o.id+'" data-field="has_prey"></div>' +
+      breakdownHtml +
+      '</div>';
+  }).join('');
+
+  container.querySelectorAll('input[data-field]').forEach(function(inp){
+    inp.addEventListener('change', function(e){
+      const id = e.target.dataset.id;
+      const field = e.target.dataset.field;
+      const val = e.target.type==='checkbox' ? e.target.checked : e.target.value;
+      const patch = {};
+      patch[field] = val;
+      fieldsUpdate(id, patch);
+    });
+  });
+
+  container.querySelectorAll('[data-del]').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      deleteObservation(e.target.dataset.del);
+    });
+  });
+}
+
+// Маскировка приоритетнее любого формульного максимума — если она есть
+// в выборке, "самая подозрительная" всегда указывает на неё.
+function pickTop(filtered){
+  const masqueradeObs = filtered.filter(function(o){ return o.masquerade; });
+  if(masqueradeObs.length) return masqueradeObs[0];
+  let top = null;
+  filtered.forEach(function(o){ if(!top || o.kp>top.kp) top = o; });
+  return top;
+}
+
+function renderSummary(filtered){
+  const uniqueFoxes = new Set(filtered.map(function(o){return o.fox_id;})).size;
+  const preyCount = filtered.filter(function(o){return o.has_prey;}).length;
+
+  const active = computeActiveLocation(filtered);
+
+  const top = pickTop(filtered);
+
+  function plural(n){ return n===1?'е':(n>=2&&n<=4?'я':'й'); }
+
+  const grid = document.getElementById('summary-grid');
+  grid.innerHTML =
+    '<div class="stat-card"><div class="label">Уникальных лис</div><div class="value">'+uniqueFoxes+'</div></div>' +
+    '<div class="stat-card alert"><div class="label">Самая подозрительная</div><div class="value">' +
+      (top ? top.fox_id+' · КП '+top.kp : '—') +
+      '<small>' + (top ? (top.masquerade ? 'маскировка' : ('база '+top.breakdown.B+' + добыча '+top.breakdown.P+' + повторы '+top.breakdown.R+' + окрас '+top.breakdown.C+' + время '+top.breakdown.T)) : 'нет данных') + '</small>' +
+    '</div></div>' +
+    '<div class="stat-card"><div class="label">Активная локация</div><div class="value">'+active.location+'<small>'+active.count+' наблюдени'+plural(active.count)+' · приоритет — последние 6ч при равенстве</small></div></div>' +
+    '<div class="stat-card"><div class="label">С добычей</div><div class="value">'+preyCount+'<small>из '+filtered.length+' в выборке</small></div></div>';
+}
+
+function renderReport(filtered){
+  const el = document.getElementById('report');
+
+  if(filtered.length===0){
+    el.innerHTML = '<h3>Итоговый отчёт поста</h3><p>Под текущий фильтр не попало ни одного наблюдения — отчёт строить не по чему. Понизьте минимальный КП или смените локацию.</p>';
+    return;
+  }
+
+  // Приоритет заголовка отчёта: если в выборке есть хоть одна маскировка —
+  // она всегда главная строка, даже если какая-то обычная запись тоже дошла
+  // до КП=10 через формулу. Маскировка — качественно другой случай.
+  const masqueradeObs = filtered.filter(function(o){ return o.masquerade; });
+  const top = pickTop(filtered);
+
+  const active = computeActiveLocation(filtered);
+
+  // Словесная метка фактора времени — берём реальное значение T, а не константу.
+  function timeLabel(T){
+    if(T===0) return 'ночь/рассвет +0';
+    if(T===2) return 'утро +2';
+    return 'день +4';
+  }
+
+  const pairCounts = {};
+  const pairLabels = {};
+  filtered.forEach(function(o){
+    const locKey = norm(o.location);
+    const key = o.fox_id+'@@'+locKey;
+    pairLabels[key] = displayCase(o.location);
+    pairCounts[key] = (pairCounts[key]||0)+1;
+  });
+  const settled = Object.entries(pairCounts)
+    .filter(function(e){return e[1]>1;})
+    .map(function(e){
+      const fox = e[0].split('@@')[0];
+      return { fox: fox, loc: pairLabels[e[0]], count: e[1] };
+    })
+    .sort(function(a,b){ return b.count - a.count; });
+
+  const masqueradeFoxes = Array.from(new Set(masqueradeObs.map(function(o){return o.fox_id;})));
+  const avgKp = (filtered.reduce(function(s,o){return s+o.kp;},0)/filtered.length).toFixed(1);
+
+  function plural(n){ return n===1?'е':(n>=2&&n<=4?'я':'й'); }
+  function visitWord(n){ return n===1?'визит':(n>=2&&n<=4?'визита':'визитов'); }
+  function obsWord(n){ return n===1?'наблюдение':(n>=2&&n<=4?'наблюдения':'наблюдений'); }
+
+  let topText;
+  if(top.masquerade){
+    const others = masqueradeObs.length - 1;
+    topText = '<b>'+top.fox_id+'</b> — самая подозрительная запись леса. Тотем зафиксировал у неё разный окрас в разных наблюдениях <span class="stamp">МАСКИРОВКА</span>'+(others>0 ? ' ('+masqueradeObs.length+' '+obsWord(masqueradeObs.length)+' с этим fox_id)' : '')+', поэтому все её записи получают максимальный КП = 10 вне общей формулы — это не сумма факторов, а прямой сигнал о смене облика.';
+  } else {
+    topText = '<b>'+top.fox_id+'</b> — самая подозрительная запись леса, КП '+top.kp+': база '+top.breakdown.B+', добыча +'+top.breakdown.P+', повторные визиты в ту же локацию +'+top.breakdown.R+', редкий окрас +'+top.breakdown.C+', время суток — '+timeLabel(top.breakdown.T)+'.';
+  }
+
+  const settledText = settled.length
+    ? 'Закрепились на одном месте: '+settled.map(function(s){return '<b>'+s.fox+'</b> ('+s.loc+', '+s.count+' '+visitWord(s.count)+')';}).join(', ')+' — повторные визиты в одну локацию поднимают их КП с каждым новым появлением.'
+    : 'Пока нет лис, закрепившихся на одном месте — все появления рассредоточены по разным локациям.';
+
+  const maskText = masqueradeFoxes.length
+    ? 'Обнаружена смена окраса: '+masqueradeObs.length+' '+obsWord(masqueradeObs.length)+' у '+masqueradeFoxes.join(', ')+'. Согласно показаниям тотема, под этим fox_id скрывается не лиса.'
+    : 'Случаев смены облика (маскировки) в текущей выборке не обнаружено.';
+
+  const locFilter = document.getElementById('filter-location').value;
+  const minKp = document.getElementById('filter-kp').value;
+  const locLabel = locFilter!=='__all__' ? displayCase(locFilter) : '';
+  const filterNote = (locFilter!=='__all__' || Number(minKp)>1)
+    ? '<div class="filter-note">Отчёт построен по текущему фильтру'+(locFilter!=='__all__' ? ' (локация: '+locLabel+')' : '')+(Number(minKp)>1 ? ' (мин. КП: '+minKp+')' : '')+'. Число повторов (R) при этом по-прежнему считается по полному списку наблюдений.</div>'
+    : '';
+
+  el.innerHTML =
+    '<h3>Итоговый отчёт поста</h3>' +
+    '<p>'+topText+'</p>' +
+    '<p>Активнее всего в наблюдениях локация <b>'+active.location+'</b> — '+active.count+' наблюдени'+plural(active.count)+'.</p>' +
+    '<p>'+settledText+'</p>' +
+    '<p>'+maskText+'</p>' +
+    '<p>Общее состояние леса: средний КП по '+filtered.length+' наблюдени'+(filtered.length===1?'ю':'ям')+' — <b>'+avgKp+'</b>. '+(avgKp>=6 ? 'Пост в состоянии повышенной бдительности.' : 'Ситуация в целом спокойная, но требует наблюдения.')+'</p>' +
+    filterNote;
+}
+
+function renderAll(){
+  const computed = computeAll(observations);
+  renderFilterOptions();
+  renderFoxSelect();
+  const filtered = applyFilters(computed);
+  renderSummary(filtered);
+  renderCards(filtered);
+  renderReport(filtered);
+}
+
+document.getElementById('new-fox').addEventListener('change', function(e){
+  document.getElementById('new-fox-manual-wrap').style.display = (e.target.value==='__new__') ? 'flex' : 'none';
+});
+
+document.getElementById('add-btn').addEventListener('click', function(){
+  const foxSel = document.getElementById('new-fox').value;
+  const manual = document.getElementById('new-fox-manual').value.trim();
+  let fox_id;
+  if(foxSel==='__new__'){
+    fox_id = manual || ('fox_id-'+nextFoxNum);
+    if(!manual) nextFoxNum++;
+  } else {
+    fox_id = foxSel;
+  }
+  const location = document.getElementById('new-location').value.trim();
+  const color = document.getElementById('new-color').value.trim();
+  const time = document.getElementById('new-time').value || '08:00';
+  const has_prey = document.getElementById('new-prey').checked;
+
+  if(!location || !color){
+    alert('Заполните пустые поля.');
+    return;
+  }
+
+  observations.push({ id:'r'+(nextRowNum++), fox_id:fox_id, location:location, color:color, has_prey:has_prey, time:time, order:nextOrderNum++ });
+
+  document.getElementById('new-location').value='';
+  document.getElementById('new-color').value='';
+  document.getElementById('new-prey').checked=false;
+  document.getElementById('new-fox-manual').value='';
+  document.getElementById('new-fox-manual-wrap').style.display='none';
+
+  renderAll();
+});
+
+document.getElementById('filter-location').addEventListener('change', renderAll);
+document.getElementById('filter-kp').addEventListener('input', function(e){
+  document.getElementById('filter-kp-val').textContent = e.target.value;
+  renderAll();
+});
+
+document.getElementById('reset-btn').addEventListener('click', function(){
+  observations = JSON.parse(JSON.stringify(INITIAL_DATA));
+  nextRowNum = 6;
+  nextFoxNum = 4;
+  nextOrderNum = 6;
+  document.getElementById('filter-location').value='__all__';
+  document.getElementById('filter-kp').value=1;
+  document.getElementById('filter-kp-val').textContent='1';
+  renderAll();
+});
+
+document.getElementById('btn-view-dispatch').addEventListener('click', function(){
+  document.getElementById('view-dispatch').classList.add('active');
+  document.getElementById('view-worklog').classList.remove('active');
+  document.getElementById('btn-view-dispatch').classList.add('active');
+  document.getElementById('btn-view-worklog').classList.remove('active');
+});
+document.getElementById('btn-view-worklog').addEventListener('click', function(){
+  document.getElementById('view-worklog').classList.add('active');
+  document.getElementById('view-dispatch').classList.remove('active');
+  document.getElementById('btn-view-worklog').classList.add('active');
+  document.getElementById('btn-view-dispatch').classList.remove('active');
+});
+
+function tickClock(){
+  const now = new Date();
+  const time = now.toLocaleTimeString('ru-RU');
+  const date = now.toLocaleDateString('ru-RU', { day:'2-digit', month:'long', year:'numeric' });
+  document.getElementById('clock').firstChild.textContent = time;
+  document.getElementById('clock-date').textContent = date;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+renderAll();
+</script>
+</body>
+</html>
